@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Game VR Pembelajaran Matematika SMA - Eksponen (Syafrullah, S.Pd)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background: #101820;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Tombol Ikon Suara Minimalis di Pojok Kanan Atas (Tanpa Teks/Deskripsi) */
+    #btn-audio-toggle {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 46px;
+      height: 46px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid #38bdf8;
+      color: #ffffff;
+      border-radius: 12px;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 15;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s, background 0.15s;
+    }
+    #btn-audio-toggle:active {
+      transform: scale(0.94);
+    }
+    #btn-audio-toggle.muted {
+      border-color: #f87171;
+      background: rgba(127, 29, 29, 0.85);
+    }
+
+    /* Navigasi Gerak Maju Mundur di Kiri Bawah */
+    #nav-controls {
+      position: absolute;
+      bottom: 22px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 15;
+      touch-action: none;
+    }
+
+    /* Navigasi Pandang 360° (Kiri/Kanan) & 45° (Atas/Bawah) di Kanan Bawah */
+    #look-controls {
+      position: absolute;
+      bottom: 22px;
+      right: 20px;
+      display: grid;
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(2, 54px);
+      gap: 8px;
+      z-index: 15;
+      touch-action: none;
+    }
+    .look-spacer {
+      width: 54px;
+      height: 54px;
+      pointer-events: none;
+    }
+
+    .nav-btn {
+      width: 56px;
+      height: 56px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #38bdf8;
+      color: #ffffff;
+      border-radius: 14px;
+      font-size: 22px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s, background 0.15s;
+      touch-action: none;
+    }
+    .look-btn {
+      width: 54px;
+      height: 54px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #38bdf8;
+      color: #ffffff;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.05;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s, background 0.15s;
+      touch-action: none;
+    }
+    .look-btn span.deg-label {
+      font-size: 10px;
+      color: #7dd3fc;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+    .nav-btn:hover, .look-btn:hover {
+      background: #0284c7;
+    }
+    .nav-btn:active, .nav-btn.pressed,
+    .look-btn:active, .look-btn.pressed {
+      transform: scale(0.94);
+      background: #0369a1;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Tombol Suara Ikon Saja (Tanpa Kotak Deskripsi) -->
+  <button id="btn-audio-toggle" aria-label="Suara">&#128266;</button>
+
+  <!-- Navigasi Maju Mundur Kiri Bawah -->
+  <div id="nav-controls">
+    <button id="btn-forward" class="nav-btn" aria-label="Maju">&#9650;</button>
+    <button id="btn-backward" class="nav-btn" aria-label="Mundur">&#9660;</button>
+  </div>
+
+  <!-- Navigasi Pandang Kiri/Kanan 360° & Atas/Bawah 45° di Kanan Bawah -->
+  <div id="look-controls">
+    <div class="look-spacer"></div>
+    <button id="btn-look-up" class="look-btn" aria-label="Pandang Atas 45 Derajat" title="Atas 45°">
+      <span>&#9650;</span>
+      <span class="deg-label">45°</span>
+    </button>
+    <div class="look-spacer"></div>
+
+    <button id="btn-turn-left" class="look-btn" aria-label="Putar Kiri 360 Derajat" title="Kiri 360°">
+      <span>&#9664;</span>
+      <span class="deg-label">360°</span>
+    </button>
+    <button id="btn-look-down" class="look-btn" aria-label="Pandang Bawah 45 Derajat" title="Bawah 45°">
+      <span>&#9660;</span>
+      <span class="deg-label">45°</span>
+    </button>
+    <button id="btn-turn-right" class="look-btn" aria-label="Putar Kanan 360 Derajat" title="Kanan 360°">
+      <span>&#9654;</span>
+      <span class="deg-label">360°</span>
+    </button>
+  </div>
+
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // ==========================================
+    // 1. DATA MATERI EKSPONEN & NARASI SUARA
+    // ==========================================
+    const MATERI_DATA = {
+      intro: {
+        judul: "MATERI MATEMATIKA SMA: EKSPONEN",
+        subjudul: "Guru Mata Pelajaran: Syafrullah, S.Pd",
+        barisPapan: [
+          "EKSPONEN (BILANGAN BERPANGKAT)",
+          "--------------------------------------------------",
+          "• Definisi & Bentuk Umum Eksponen",
+          "• Sifat-Sifat Operasi Bilangan Berpangkat",
+          "• Penyelesaian Persamaan Eksponen Sederhana",
+          "• Latihan Soal Interaktif Kelas X SMA",
+          "",
+          "[Sentuh / klik tab di bawah papan tulis untuk memilih materi]"
+        ],
+        suara: "Assalamualaikum warahmatullahi wabarakatuh dan selamat pagi anak-anak. Bersama saya Syafrullah, S.Pd, hari ini kita akan mempelajari materi Matematika SMA yaitu Eksponen atau bilangan berpangkat. Silakan sentuh sub materi di papan tulis untuk melihat penjelasan lengkapnya."
+      },
+      pengertian: {
+        judul: "1. PENGERTIAN EKSPONEN",
+        subjudul: "Bentuk Umum: a^n = a × a × a × ... × a (sebanyak n faktor)",
+        barisPapan: [
+          "Bentuk Umum:  a^n = a × a × ... × a  (n faktor)",
+          "• a = bilangan pokok (basis), dengan a ∈ R",
+          "• n = pangkat (eksponen), dengan n bilangan bulat",
+          "",
+          "Contoh Sederhana:",
+          "• 2^4 = 2 × 2 × 2 × 2 = 16",
+          "• 3^3 = 3 × 3 × 3 = 27",
+          "• (-5)^2 = (-5) × (-5) = 25"
+        ],
+        suara: "Pengertian eksponen. Eksponen adalah perkalian berulang dari suatu bilangan pokok yang sama. Ditulis a pangkat n, artinya a dikalikan dengan dirinya sendiri sebanyak n faktor. Sebagai contoh, dua pangkat empat sama dengan dua kali dua kali dua kali dua, hasilnya enam belas."
+      },
+      sifat: {
+        judul: "2. SIFAT-SIFAT EKSPONEN",
+        subjudul: "Aturan Dasar Operasi Bilangan Berpangkat",
+        barisPapan: [
+          "1. Perkalian:      a^m × a^n = a^(m + n)",
+          "2. Pembagian:      a^m ÷ a^n = a^(m - n)   (a ≠ 0)",
+          "3. Perpangkatan:   (a^m)^n   = a^(m × n)",
+          "4. Pangkat Produk: (a × b)^n = a^n × b^n",
+          "5. Pangkat Nol:    a^0       = 1         (a ≠ 0)",
+          "6. Pangkat Negatif: a^(-n)   = 1 / a^n   (a ≠ 0)"
+        ],
+        suara: "Sifat-sifat eksponen. Pertama, pada perkalian dengan basis sama, pangkatnya dijumlahkan: a pangkat m dikali a pangkat n sama dengan a pangkat m tambah n. Kedua, pada pembagian, pangkatnya dikurangkan. Ketiga, bilangan berpangkat yang dipangkatkan lagi, pangkatnya dikalikan. Keempat, bilangan tak nol berpangkat nol hasilnya selalu satu."
+      },
+      persamaan: {
+        judul: "3. CONTOH SOAL & PERSAMAAN EKSPONEN",
+        subjudul: "Menentukan Nilai Variabel pada Pangkat",
+        barisPapan: [
+          "Soal 1: Sederhanakan (2^3 × 2^5) ÷ 2^4",
+          "Jawab : 2^(3 + 5 - 4) = 2^4 = 16",
+          "",
+          "Soal 2: Tentukan nilai x dari  2^(2x - 1) = 32",
+          "Jawab : 2^(2x - 1) = 2^5",
+          "        2x - 1 = 5  ⇒  2x = 6  ⇒  x = 3"
+        ],
+        suara: "Mari kita bahas contoh soal persamaan eksponen. Tentukan nilai x dari dua pangkat dua x kurang satu sama dengan tiga puluh dua. Pertama, ubah tiga puluh dua menjadi dua pangkat lima agar basisnya sama. Karena basis sudah sama-sama dua, samakan pangkatnya: dua x kurang satu sama dengan lima, sehingga diperoleh x sama dengan tiga."
+      },
+      kuis: {
+        judul: "4. LATIHAN KUIS CEPAT EKSPONEN",
+        subjudul: "Uji Pemahamanmu di Kelas!",
+        barisPapan: [
+          "Pertanyaan:",
+          "Berapakah hasil dari  (3^2)^3 ÷ 3^4  ?",
+          "",
+          "Langkah Penyelesaian:",
+          "• (3^2)^3 = 3^(2×3) = 3^6",
+          "• 3^6 ÷ 3^4 = 3^(6-4) = 3^2 = 9",
+          "",
+          "Jawaban Akhir = 9  (Bagus sekali!)"
+        ],
+        suara: "Latihan kuis cepat. Berapakah hasil dari tiga pangkat dua dipangkatkan tiga, lalu dibagi tiga pangkat empat? Ingat sifat perpangkatan: tiga pangkat dua dipangkatkan tiga menjadi tiga pangkat enam. Kemudian dibagi tiga pangkat empat, pangkatnya dikurangkan enam kurang empat menjadi tiga pangkat dua, yaitu sembilan."
+      }
+    };
+
+    const MATERI_ORDER = ["intro", "pengertian", "sifat", "persamaan", "kuis"];
+    let currentMateriKey = "intro";
+    let isMuted = false;
+    let teacherPointingTimer = 0;
+
+    // ==========================================
+    // 2. SISTEM SUARA (WEB SPEECH API - ID)
+    // ==========================================
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        if (isMuted) return;
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "id-ID";
+        utterance.rate = 0.98;
+        utterance.pitch = 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes("id"));
+        if (idVoice) utterance.voice = idVoice;
+
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        // Abaikan jika browser membatasi autoplay sebelum interaksi
+      }
+    }
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+
+    // ==========================================
+    // 3. SETUP SCENE, CAMERA, RENDERER
+    // ==========================================
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 18, 45);
+
+    function getResponsiveFov() {
+      const aspect = window.innerWidth / window.innerHeight;
+      return aspect < 1 ? 82 : 65;
+    }
+
+    const camera = new THREE.PerspectiveCamera(
+      getResponsiveFov(),
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
+    camera.position.set(0, 2.35, 3.2);
+    camera.rotation.order = "YXZ";
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // Pencahayaan Kelas
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+    dirLight.position.set(6, 11, 7);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    // Lampu plafon kelas
+    const lampPositions = [[-3, 4.8, -2], [3, 4.8, -2], [-3, 4.8, 3], [3, 4.8, 3]];
+    lampPositions.forEach(pos => {
+      const lampGeo = new THREE.BoxGeometry(1.6, 0.12, 0.5);
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const lamp = new THREE.Mesh(lampGeo, lampMat);
+      lamp.position.set(...pos);
+      scene.add(lamp);
+    });
+
+    // ==========================================
+    // 4. MEMBANGUN RUANG KELAS GAYA ROBLOX
+    // ==========================================
+    function createStudTexture(baseHex, lineHex) {
+      const c = document.createElement("canvas");
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = lineHex;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(0, 0, 128, 128);
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.beginPath(); ctx.arc(32, 32, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(96, 32, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(32, 96, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(96, 96, 12, 0, Math.PI * 2); ctx.fill();
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    // Lantai Keramik Kelas
+    const floorTex = createStudTexture("#e2e8f0", "#cbd5e1");
+    floorTex.repeat.set(12, 14);
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(14, 0.4, 16),
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.7 })
+    );
+    floor.position.set(0, -0.2, 0);
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Plafon
+    const ceiling = new THREE.Mesh(
+      new THREE.BoxGeometry(14, 0.3, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+    );
+    ceiling.position.set(0, 5.1, 0);
+    scene.add(ceiling);
+
+    // Dinding Depan (Papan Tulis), Belakang, Kiri, Kanan
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85 });
+    const wallTrimMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 });
+
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 0.4), wallMat);
+    frontWall.position.set(0, 2.5, -7.8);
+    frontWall.receiveShadow = true;
+    scene.add(frontWall);
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 0.4), wallMat);
+    backWall.position.set(0, 2.5, 7.8);
+    scene.add(backWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 16), wallMat);
+    rightWall.position.set(6.8, 2.5, 0);
+    scene.add(rightWall);
+
+    const leftWallBottom = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.4, 16), wallMat);
+    leftWallBottom.position.set(-6.8, 0.7, 0);
+    scene.add(leftWallBottom);
+
+    const leftWallTop = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 16), wallMat);
+    leftWallTop.position.set(-6.8, 4.4, 0);
+    scene.add(leftWallTop);
+
+    [-6, -1.5, 3, 6.8].forEach(zPos => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.4, 1.2), wallMat);
+      pillar.position.set(-6.8, 2.6, zPos);
+      scene.add(pillar);
+    });
+
+    // Kaca Jendela Biru Transparan
+    const windowGlass = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 2.4, 13),
+      new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35 })
+    );
+    windowGlass.position.set(-6.8, 2.6, 0.4);
+    scene.add(windowGlass);
+
+    // Pohon Blok di Luar Jendela
+    for (let i = -5; i <= 5; i += 5) {
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.5, 0.7), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      trunk.position.set(-10.5, 1.25, i);
+      scene.add(trunk);
+      const leaves = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 2.6), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+      leaves.position.set(-10.5, 3.2, i);
+      scene.add(leaves);
+    }
+
+    // List Dinding Bawah
+    const trimFront = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.8, 0.45), wallTrimMat);
+    trimFront.position.set(0, 0.4, -7.75);
+    scene.add(trimFront);
+
+    // ==========================================
+    // 5. PAPAN TULIS INTERAKTIF (CANVAS TEXTURE)
+    // ==========================================
+    const boardCanvas = document.createElement("canvas");
+    boardCanvas.width = 1280;
+    boardCanvas.height = 640;
+    const bCtx = boardCanvas.getContext("2d");
+    const boardTexture = new THREE.CanvasTexture(boardCanvas);
+
+    function renderBlackboard(materiKey) {
+      const data = MATERI_DATA[materiKey];
+      bCtx.fillStyle = "#14532d";
+      bCtx.fillRect(0, 0, 1280, 640);
+
+      bCtx.strokeStyle = "rgba(255,255,255,0.08)";
+      bCtx.lineWidth = 4;
+      bCtx.strokeRect(18, 18, 1244, 604);
+
+      bCtx.fillStyle = "#fde047";
+      bCtx.font = "bold 44px 'Segoe UI', sans-serif";
+      bCtx.fillText(data.judul, 52, 86);
+
+      bCtx.fillStyle = "#86efac";
+      bCtx.font = "600 26px 'Segoe UI', sans-serif";
+      bCtx.fillText(data.subjudul, 52, 132);
+
+      bCtx.strokeStyle = "#4ade80";
+      bCtx.lineWidth = 3;
+      bCtx.beginPath();
+      bCtx.moveTo(52, 154);
+      bCtx.lineTo(1228, 154);
+      bCtx.stroke();
+
+      bCtx.fillStyle = "#ffffff";
+      bCtx.font = "600 30px 'Consolas', 'Courier New', monospace";
+      let yPos = 208;
+      data.barisPapan.forEach(line => {
+        if (line.startsWith("[")) {
+          bCtx.fillStyle = "#7dd3fc";
+          bCtx.font = "italic 24px 'Segoe UI', sans-serif";
+        } else if (line.includes("Jawaban Akhir") || line.includes("x = 3")) {
+          bCtx.fillStyle = "#fde047";
+          bCtx.font = "bold 30px 'Consolas', monospace";
+        } else {
+          bCtx.fillStyle = "#f8fafc";
+          bCtx.font = "600 29px 'Consolas', monospace";
+        }
+        bCtx.fillText(line, 56, yPos);
+        yPos += 48;
+      });
+
+      const tabs = [
+        { key: "intro", label: "JUDUL: EKSPONEN" },
+        { key: "pengertian", label: "1. PENGERTIAN" },
+        { key: "sifat", label: "2. SIFAT-SIFAT" },
+        { key: "persamaan", label: "3. CONTOH SOAL" },
+        { key: "kuis", label: "4. KUIS" }
+      ];
+      tabs.forEach((tab, idx) => {
+        const bx = 52 + idx * 238;
+        const by = 556;
+        const bw = 224;
+        const bh = 52;
+        bCtx.fillStyle = (tab.key === materiKey) ? "#eab308" : "#166534";
+        bCtx.fillRect(bx, by, bw, bh);
+        bCtx.strokeStyle = "#bbf7d0";
+        bCtx.lineWidth = 2;
+        bCtx.strokeRect(bx, by, bw, bh);
+
+        bCtx.fillStyle = (tab.key === materiKey) ? "#0f172a" : "#ffffff";
+        bCtx.font = "bold 19px 'Segoe UI', sans-serif";
+        bCtx.textAlign = "center";
+        bCtx.fillText(tab.label, bx + bw / 2, by + 33);
+        bCtx.textAlign = "left";
+      });
+
+      boardTexture.needsUpdate = true;
+    }
+
+    const boardFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8, 3.5, 0.16),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 })
+    );
+    boardFrame.position.set(0, 2.75, -7.52);
+    scene.add(boardFrame);
+
+    const blackboardMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.4, 3.2),
+      new THREE.MeshStandardMaterial({ map: boardTexture, roughness: 0.5 })
+    );
+    blackboardMesh.position.set(0, 2.75, -7.43);
+    blackboardMesh.name = "Blackboard";
+    scene.add(blackboardMesh);
+
+    renderBlackboard("intro");
+
+    // ==========================================
+    // 6. KARAKTER BLOCKY (GURU & SISWA)
+    // ==========================================
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function createNameTag(text, bgColor = "#0f172a", textColor = "#fde047") {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 96;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = bgColor;
+      drawRoundedRect(ctx, 16, 12, 480, 72, 20);
+      ctx.fill();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = textColor;
+      ctx.font = "bold 32px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(text, 256, 58);
+
+      const tex = new THREE.CanvasTexture(c);
+      const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.scale.set(2.4, 0.45, 1);
+      return sprite;
+    }
+
+    function createRobloxCharacter(options) {
+      const {
+        shirtColor = 0x2563eb,
+        pantsColor = 0x1e293b,
+        skinColor = 0xfcd34d,
+        hairColor = 0x1e1b18,
+        isSitting = false,
+        nameLabel = null,
+        hasGlasses = false
+      } = options;
+
+      const group = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.65 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.7 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.8 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.05, 0.48), shirtMat);
+      torso.position.y = isSitting ? 1.25 : 1.55;
+      torso.castShadow = true;
+      group.add(torso);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.y = isSitting ? 2.12 : 2.42;
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.66, 0.66), skinMat);
+      head.castShadow = true;
+      headGroup.add(head);
+
+      const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.7), hairMat);
+      hairTop.position.y = 0.28;
+      headGroup.add(hairTop);
+
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.16), hairMat);
+      hairBack.position.set(0, 0.1, -0.28);
+      headGroup.add(hairBack);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.04), eyeMat);
+      leftEye.position.set(-0.15, 0.04, 0.34);
+      const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.04), eyeMat);
+      rightEye.position.set(0.15, 0.04, 0.34);
+      headGroup.add(leftEye, rightEye);
+
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.04), eyeMat);
+      mouth.position.set(0, -0.14, 0.34);
+      headGroup.add(mouth);
+
+      if (hasGlasses) {
+        const frameMat = new THREE.MeshBasicMaterial({ color: 0x020617 });
+        const glassL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.05), frameMat);
+        glassL.position.set(-0.15, 0.04, 0.35);
+        const glassR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.05), frameMat);
+        glassR.position.set(0.15, 0.04, 0.35);
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.05), frameMat);
+        bridge.position.set(0, 0.06, 0.35);
+        headGroup.add(glassL, glassR, bridge);
+      }
+
+      group.add(headGroup);
+
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.66, isSitting ? 1.7 : 2.0, 0);
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.95, 0.4), shirtMat);
+      leftArm.position.y = -0.38;
+      leftArm.castShadow = true;
+      leftArmPivot.add(leftArm);
+      group.add(leftArmPivot);
+
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.66, isSitting ? 1.7 : 2.0, 0);
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.95, 0.4), shirtMat);
+      rightArm.position.y = -0.38;
+      rightArm.castShadow = true;
+      rightArmPivot.add(rightArm);
+      group.add(rightArmPivot);
+
+      if (isSitting) {
+        const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.85), pantsMat);
+        leftLeg.position.set(-0.23, 0.65, 0.25);
+        const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.85), pantsMat);
+        rightLeg.position.set(0.23, 0.65, 0.25);
+        const leftShin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.6, 0.38), pantsMat);
+        leftShin.position.set(-0.23, 0.32, 0.52);
+        const rightShin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.6, 0.38), pantsMat);
+        rightShin.position.set(0.23, 0.32, 0.52);
+        group.add(leftLeg, rightLeg, leftShin, rightShin);
+      } else {
+        const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.02, 0.44), pantsMat);
+        leftLeg.position.set(-0.23, 0.51, 0);
+        leftLeg.castShadow = true;
+        const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.02, 0.44), pantsMat);
+        rightLeg.position.set(0.23, 0.51, 0);
+        rightLeg.castShadow = true;
+        group.add(leftLeg, rightLeg);
+      }
+
+      if (nameLabel) {
+        const tag = createNameTag(nameLabel);
+        tag.position.set(0, isSitting ? 2.85 : 3.15, 0);
+        group.add(tag);
+      }
+
+      return { group, headGroup, leftArmPivot, rightArmPivot };
+    }
+
+    const teacher = createRobloxCharacter({
+      shirtColor: 0x0369a1,
+      pantsColor: 0x0f172a,
+      skinColor: 0xfde68a,
+      hairColor: 0x18181b,
+      isSitting: false,
+      nameLabel: "Syafrullah, S.Pd",
+      hasGlasses: true
+    });
+    teacher.group.position.set(-2.55, 0, -5.8);
+    teacher.group.rotation.y = 0.35;
+    scene.add(teacher.group);
+
+    // ==========================================
+    // 7. MEJA GURU, MEJA KURSI SISWA & PARA SISWA
+    // ==========================================
+    function createDeskAndChair(x, z, isTeacherDesk = false) {
+      const woodMat = new THREE.MeshStandardMaterial({ color: isTeacherDesk ? 0x78350f : 0xb45309, roughness: 0.65 });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+
+      const w = isTeacherDesk ? 2.4 : 1.5;
+      const d = isTeacherDesk ? 1.1 : 0.85;
+      const h = isTeacherDesk ? 1.05 : 0.92;
+
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), woodMat);
+      top.position.set(x, h, z);
+      top.castShadow = true;
+      top.receiveShadow = true;
+      scene.add(top);
+
+      const legOffsets = [
+        [-w/2 + 0.1, -d/2 + 0.1],
+        [ w/2 - 0.1, -d/2 + 0.1],
+        [-w/2 + 0.1,  d/2 - 0.1],
+        [ w/2 - 0.1,  d/2 - 0.1]
+      ];
+      legOffsets.forEach(([ox, oz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.1), metalMat);
+        leg.position.set(x + ox, h / 2, z + oz);
+        scene.add(leg);
+      });
+
+      if (!isTeacherDesk) {
+        const chairZ = z + 0.65;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.7), woodMat);
+        seat.position.set(x, 0.52, chairZ);
+        scene.add(seat);
+
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 0.08), woodMat);
+        backrest.position.set(x, 0.88, chairZ + 0.31);
+        scene.add(backrest);
+
+        [[-0.3, -0.28], [0.3, -0.28], [-0.3, 0.28], [0.3, 0.28]].forEach(([cx, cz]) => {
+          const cLeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.08), metalMat);
+          cLeg.position.set(x + cx, 0.26, chairZ + cz);
+          scene.add(cLeg);
+        });
+      }
+    }
+
+    createDeskAndChair(3.4, -5.6, true);
+    const bookProp = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.4), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+    bookProp.position.set(3.1, 1.14, -5.5);
+    scene.add(bookProp);
+
+    const deskPositions = [
+      { x: -2.5, z: -2.2, hasStudent: true, studentName: "Siswa 1 (Andi)", shirt: 0x16a34a },
+      { x:  2.5, z: -2.2, hasStudent: true, studentName: "Siswa 2 (Siti)", shirt: 0xdb2777 },
+      { x: -2.5, z:  0.6, hasStudent: true, studentName: "Siswa 3 (Budi)", shirt: 0xd97706 },
+      { x:  2.5, z:  0.6, hasStudent: true, studentName: "Siswa 4 (Rina)", shirt: 0x7c3aed },
+      { x: -2.5, z:  3.4, hasStudent: false },
+      { x:  2.5, z:  3.4, hasStudent: false }
+    ];
+
+    const students = [];
+    deskPositions.forEach((pos, idx) => {
+      createDeskAndChair(pos.x, pos.z, false);
+      if (pos.hasStudent) {
+        const student = createRobloxCharacter({
+          shirtColor: pos.shirt,
+          pantsColor: 0x334155,
+          skinColor: idx % 2 === 0 ? 0xfcd34d : 0xfde68a,
+          hairColor: idx % 2 === 0 ? 0x1e1b18 : 0x451a03,
+          isSitting: true,
+          nameLabel: pos.studentName
+        });
+        student.group.position.set(pos.x, 0, pos.z + 0.58);
+        student.group.rotation.y = Math.PI;
+        student.leftArmPivot.rotation.x = -0.85;
+        student.rightArmPivot.rotation.x = -0.85;
+        scene.add(student.group);
+        students.push(student);
+      }
+    });
+
+    // ==========================================
+    // 8. PILIH MATERI & UPDATE PAPAN + SUARA
+    // ==========================================
+    function selectMateri(key) {
+      if (!MATERI_DATA[key]) return;
+      currentMateriKey = key;
+      const data = MATERI_DATA[key];
+
+      renderBlackboard(key);
+      teacherPointingTimer = 3.2;
+      speakText(data.suara);
+    }
+
+    const btnAudioToggle = document.getElementById("btn-audio-toggle");
+    btnAudioToggle.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+    });
+    btnAudioToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      isMuted = !isMuted;
+      btnAudioToggle.innerHTML = isMuted ? "&#128263;" : "&#128266;";
+      btnAudioToggle.classList.toggle("muted", isMuted);
+      if (isMuted && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      } else {
+        speakText(MATERI_DATA[currentMateriKey].suara);
+      }
+    });
+
+    // ==========================================
+    // 9. KONTROL PANDANGAN (360° HORIZONTAL, ±45° VERTIKAL) & KLIK PAPAN
+    // ==========================================
+    let yaw = 0;          // Kanan-kiri bebas 360 derajat (radian)
+    let pitch = 0;        // Atas-bawah saat ini (radian)
+    let targetPitch = 0;  // Target sudut vertikal (radian), langkah 45 derajat
+
+    const STEP_45_DEG = THREE.MathUtils.degToRad(45);
+    const MAX_PITCH = THREE.MathUtils.degToRad(45);
+
+    let turnLeftHeld = false;
+    let turnRightHeld = false;
+
+    function adjustPitchBy45(deltaSign) {
+      targetPitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, targetPitch + deltaSign * STEP_45_DEG));
+    }
+
+    let activePointerId = null;
+    let downX = 0;
+    let downY = 0;
+    let prevClientX = 0;
+    let prevClientY = 0;
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (activePointerId !== null) return;
+      activePointerId = e.pointerId;
+      downX = e.clientX;
+      downY = e.clientY;
+      prevClientX = e.clientX;
+      prevClientY = e.clientY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== activePointerId) return;
+      const dx = e.clientX - prevClientX;
+      const dy = e.clientY - prevClientY;
+      prevClientX = e.clientX;
+      prevClientY = e.clientY;
+
+      const sensitivity = 0.0045;
+      yaw -= dx * sensitivity;
+      targetPitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, targetPitch - dy * sensitivity));
+      pitch = targetPitch;
+    });
+
+    function handlePointerEnd(e) {
+      if (e.pointerId !== activePointerId) return;
+      activePointerId = null;
+
+      const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (dist > 8) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(blackboardMesh);
+      if (hits.length > 0) {
+        const uv = hits[0].uv;
+        if (uv && uv.y < 0.16) {
+          const canvasX = uv.x * 1280;
+          const tabIdx = Math.min(4, Math.max(0, Math.floor((canvasX - 52) / 238)));
+          selectMateri(MATERI_ORDER[tabIdx]);
+        } else {
+          const nextIdx = (MATERI_ORDER.indexOf(currentMateriKey) + 1) % MATERI_ORDER.length;
+          selectMateri(MATERI_ORDER[nextIdx]);
+        }
+      }
+    }
+
+    window.addEventListener("pointerup", handlePointerEnd);
+    window.addEventListener("pointercancel", (e) => {
+      if (e.pointerId === activePointerId) activePointerId = null;
+    });
+
+    // ==========================================
+    // 10. KONTROL TOMBOL NAVIGASI (MAJU/MUNDUR & 360° / 45°)
+    // ==========================================
+    let moveForward = false;
+    let moveBackward = false;
+
+    const btnForward = document.getElementById("btn-forward");
+    const btnBackward = document.getElementById("btn-backward");
+    const btnTurnLeft = document.getElementById("btn-turn-left");
+    const btnTurnRight = document.getElementById("btn-turn-right");
+    const btnLookUp = document.getElementById("btn-look-up");
+    const btnLookDown = document.getElementById("btn-look-down");
+
+    function bindHoldButton(btn, onStateChange) {
+      const start = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        btn.classList.add("pressed");
+        onStateChange(true);
+      };
+      const end = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        btn.classList.remove("pressed");
+        onStateChange(false);
+      };
+      btn.addEventListener("pointerdown", start);
+      btn.addEventListener("pointerup", end);
+      btn.addEventListener("pointerleave", end);
+      btn.addEventListener("pointercancel", end);
+    }
+
+    function bindStep45Button(btn, deltaSign) {
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        btn.classList.add("pressed");
+        adjustPitchBy45(deltaSign);
+      });
+      const release = (e) => {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        btn.classList.remove("pressed");
+      };
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointerleave", release);
+      btn.addEventListener("pointercancel", release);
+    }
+
+    bindHoldButton(btnForward, (val) => { moveForward = val; });
+    bindHoldButton(btnBackward, (val) => { moveBackward = val; });
+    bindHoldButton(btnTurnLeft, (val) => { turnLeftHeld = val; });
+    bindHoldButton(btnTurnRight, (val) => { turnRightHeld = val; });
+    bindStep45Button(btnLookUp, 1);
+    bindStep45Button(btnLookDown, -1);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") moveForward = true;
+      if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") moveBackward = true;
+      if (e.key === "ArrowLeft") turnLeftHeld = true;
+      if (e.key === "ArrowRight") turnRightHeld = true;
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") moveForward = false;
+      if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") moveBackward = false;
+      if (e.key === "ArrowLeft") turnLeftHeld = false;
+      if (e.key === "ArrowRight") turnRightHeld = false;
+    });
+
+    // ==========================================
+    // 11. ANIMATION LOOP & COLLISION BOUNDARY
+    // ==========================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Rotasi kiri/kanan bebas 360 derajat
+      const turnSpeed360 = THREE.MathUtils.degToRad(135); // 135°/detik, penuh 360° tanpa batas
+      if (turnLeftHeld) yaw += turnSpeed360 * dt;
+      if (turnRightHeld) yaw -= turnSpeed360 * dt;
+
+      // Interpolasi halus menuju target sudut vertikal (±45°)
+      pitch = THREE.MathUtils.lerp(pitch, targetPitch, 1 - Math.exp(-14 * dt));
+
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
+
+      // Gerakan Maju & Mundur mengikuti arah hadap horizontal kamera
+      const speed = 4.2;
+      const forwardDir = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      if (moveForward) {
+        camera.position.addScaledVector(forwardDir, speed * dt);
+      }
+      if (moveBackward) {
+        camera.position.addScaledVector(forwardDir, -speed * dt);
+      }
+
+      // Batas ruangan kelas agar tidak menembus dinding / papan tulis
+      camera.position.x = Math.max(-5.5, Math.min(5.5, camera.position.x));
+      camera.position.z = Math.max(-5.2, Math.min(6.4, camera.position.z));
+
+      // Animasi Guru (Syafrullah, S.Pd)
+      teacher.group.position.y = Math.sin(elapsed * 2.5) * 0.03;
+      if (teacherPointingTimer > 0) {
+        teacherPointingTimer -= dt;
+        teacher.leftArmPivot.rotation.x = THREE.MathUtils.lerp(teacher.leftArmPivot.rotation.x, -2.1, 0.15);
+        teacher.leftArmPivot.rotation.z = THREE.MathUtils.lerp(teacher.leftArmPivot.rotation.z, 0.35, 0.15);
+        teacher.headGroup.rotation.y = Math.sin(elapsed * 5) * 0.12;
+      } else {
+        teacher.leftArmPivot.rotation.x = THREE.MathUtils.lerp(teacher.leftArmPivot.rotation.x, Math.sin(elapsed * 2) * 0.08, 0.1);
+        teacher.leftArmPivot.rotation.z = THREE.MathUtils.lerp(teacher.leftArmPivot.rotation.z, 0, 0.1);
+        teacher.headGroup.rotation.y = Math.sin(elapsed * 1.2) * 0.15;
+      }
+
+      // Animasi Idle Siswa di bangku
+      students.forEach((st, idx) => {
+        st.headGroup.rotation.y = Math.sin(elapsed * 1.4 + idx) * 0.12;
+        st.headGroup.rotation.x = Math.sin(elapsed * 2.2 + idx) * 0.05;
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.fov = getResponsiveFov();
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
